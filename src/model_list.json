@@ -1,6 +1,119 @@
 {
     "model_path": "models",
     "models": {
+        "codellama-it": {
+            "7b": {
+                "name": "CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K",
+                "url": "https://huggingface.co/amd/CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K",
+                "file_url": "https://huggingface.co/api/models/amd/CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K/tree/main",
+                "modified_at": "2025-04-01T00:00:00Z",
+                "size": 12900000000,
+                "flm_min_version": "0.9.20",
+                "default_context_length": 16384,
+                "max_prefill_len": 512,
+                "files": [
+                    "config.json",
+                    "model.bin",
+                    "model.onnx",
+                    "model.onnx.data",
+                    "model.pb.bin",
+                    "optimized_model.onnx",
+                    "optimized_model.onnx.data",
+                    "special_tokens_map.json",
+                    "tokenizer.json",
+                    "tokenizer.model",
+                    "tokenizer_config.json",
+                    "chat_template.jinja",
+                    "genai_config.json"
+                ],
+                "onnx": true,
+                "npu": true,
+                "details": {
+                    "format": "NPU",
+                    "family": "codellama",
+                    "think": false,
+                    "parameter_size": "7B",
+                    "quantization_level": "UINT4"
+                },
+                "label": [
+                    "code",
+                    "coding"
+                ],
+                "footprint": 13.0
+            }
+        },
+        "sdxl-turbo": {
+            "1.0": {
+                "name": "sdxl-turbo-amdnpu",
+                "url": "https://huggingface.co/amd/sdxl-turbo-amdnpu",
+                "file_url": "https://huggingface.co/api/models/amd/sdxl-turbo-amdnpu/tree/main",
+                "modified_at": "2025-02-01T00:00:00Z",
+                "size": 6380000000,
+                "flm_min_version": "0.9.20",
+                "default_context_length": 1024,
+                "max_prefill_len": 256,
+                "files": [
+                    "scheduler/",
+                    "text_encoder/",
+                    "text_encoder_2/",
+                    "tokenizer/",
+                    "tokenizer_2/",
+                    "unet/",
+                    "vae_decoder/"
+                ],
+                "onnx": true,
+                "sd": true,
+                "details": {
+                    "format": "NPU",
+                    "family": "sdxl",
+                    "think": false,
+                    "parameter_size": "1.0B",
+                    "quantization_level": "FP16"
+                },
+                "label": [
+                    "image",
+                    "text-to-image",
+                    "generation"
+                ],
+                "footprint": 6.4
+            }
+        },
+        "stable-diffusion": {
+            "1.5": {
+                "name": "stable-diffusion-1.5-amdnpu",
+                "url": "https://huggingface.co/amd/stable-diffusion-1.5-amdnpu",
+                "file_url": "https://huggingface.co/api/models/amd/stable-diffusion-1.5-amdnpu/tree/main",
+                "modified_at": "2025-01-01T00:00:00Z",
+                "size": 1610000000,
+                "flm_min_version": "0.9.20",
+                "default_context_length": 512,
+                "max_prefill_len": 256,
+                "files": [
+                    "feature_extractor/",
+                    "safety_checker/",
+                    "scheduler/",
+                    "text_encoder/",
+                    "tokenizer/",
+                    "unet/",
+                    "vae_decoder/"
+                ],
+                "onnx": true,
+                "sd": true,
+                "details": {
+                    "format": "NPU",
+                    "family": "stable-diffusion",
+                    "think": false,
+                    "parameter_size": "860M",
+                    "quantization_level": "FP16"
+                },
+                "label": [
+                    "image",
+                    "text-to-image",
+                    "generation"
+                ],
+                "footprint": 1.6
+            }
+        },
         "nanbeige4.1": {
             "3b": {
                 "name": "Nanbeige4.1-3B-NPU2",

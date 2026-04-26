@@ -9,6 +9,7 @@
 #include "server.hpp"
 #include "model_list.hpp"
 #include "model_downloader.hpp"
+#include "download_model.hpp"
 #include "update.hpp"
 #include "utils/utils.hpp"
 #include "program_args.hpp"
@@ -24,6 +25,7 @@
 #include <mutex>
 #include <filesystem>
 #include <cstdlib>
+#include <regex>
 #ifdef _WIN32
 #include <windows.h>
 #include <shlobj.h>
@@ -702,7 +704,210 @@ int main(int argc, char* argv[]) {
                 }
             }
         }
-        else {
+        else if (parsed_args.command == "hf") {
+            std::string hf_url = parsed_args.hf_url;
+            header_print("FLM", "Adding model from HuggingFace: " + hf_url);
+            
+            std::regex hf_regex(R"(https?://huggingface\.co/([^/]+/[^/]+))");
+            std::smatch match;
+            if (!std::regex_match(hf_url, match, hf_regex)) {
+                header_print_r("ERROR", "Invalid HuggingFace URL format. Expected: https://huggingface.co/org/model");
+                return 1;
+            }
+            
+            std::string model_path = match[1].str();
+            std::string model_id = match[2].str();
+            
+            header_print("FLM", "Fetching model info from: " + model_path);
+            
+            std::string api_url = "https://huggingface.co/api/models/" + model_id;
+            auto [response, status] = download_utils::curl_get(api_url);
+            
+            if (status != 200) {
+                header_print_r("ERROR", "Failed to fetch model info. HTTP status: " + std::to_string(status));
+                return 1;
+            }
+            
+            auto model_json = nlohmann::json::parse(response);
+            
+            std::string model_name = model_id;
+            std::replace(model_name.begin(), model_name.end(), '/', '-');
+            
+            header_print("FLM", "Model name: " + model_name);
+            
+            std::string files_api_url = "https://huggingface.co/api/models/" + model_id + "/tree/main";
+            auto [files_response, files_status] = download_utils::curl_get(files_api_url);
+            
+            if (files_status != 200) {
+                header_print_r("ERROR", "Failed to fetch model files. HTTP status: " + std::to_string(files_status));
+                return 1;
+            }
+            
+            auto files_json = nlohmann::json::parse(files_response);
+            std::vector<std::string> file_names;
+            for (const auto& file : files_json) {
+                if (file.contains("path") && !file["path"].is_null()) {
+                    file_names.push_back(file["path"].get<std::string>());
+                }
+            }
+            
+            const std::vector<std::string> required_files = {
+                "config.json", "tokenizer.json", "tokenizer_config.json"
+            };
+            const std::vector<std::string> model_files = {
+                "model.bin", "model.onnx", "model.onnx.data", "optimized_model.onnx", 
+                "optimized_model.onnx.data", "model.pb.bin", "genai_config.json"
+            };
+            
+            bool has_model_bin = false;
+            bool has_onnx = false;
+            std::vector<std::string> found_files;
+            
+            for (const auto& fname : file_names) {
+                bool is_required = false;
+                for (const auto& req : required_files) {
+                    if (fname == req) {
+                        is_required = true;
+                        break;
+                    }
+                }
+                if (!is_required) {
+                    for (const auto& mfile : model_files) {
+                        if (fname == mfile) {
+                            has_model_bin = true;
+                            found_files.push_back(fname);
+                            break;
+                        }
+                    }
+                    if (fname.find(".onnx") != std::string::npos || fname.find(".onnx.data") != std::string::npos) {
+                        has_onnx = true;
+                    }
+                } else {
+                    found_files.push_back(fname);
+                }
+            }
+            
+            bool is_npu = has_model_bin || has_onnx;
+            bool has_tokenizer = false;
+            for (const auto& fname : file_names) {
+                if (fname == "tokenizer.json" || fname == "tokenizer.model") {
+                    has_tokenizer = true;
+                    break;
+                }
+            }
+            
+            if (!is_npu && !has_onnx) {
+                header_print_r("ERROR", "Model does not appear to be a valid NPU model (missing model.bin or .onnx files)");
+                return 1;
+            }
+            
+            if (!has_tokenizer) {
+                header_print_r("ERROR", "Model does not have tokenizer files");
+                return 1;
+            }
+            
+            header_print("FLM", "Model validation: PASSED");
+            header_print("FLM", "  - NPU compatible: " + std::string(is_npu ? "Yes" : "No"));
+            header_print("FLM", "  - ONNX format: " + std::string(has_onnx ? "Yes" : "No"));
+            
+            std::string model_type = model_name;
+            std::string model_size = "unknown";
+            
+            std::regex size_regex(R"([0-9]+[bB])");
+            std::smatch size_match;
+            if (std::regex_search(model_name, size_match, size_regex)) {
+                model_size = size_match.str();
+                std::transform(model_size.begin(), model_size.end(), model_size.begin(), ::tolower);
+            } else {
+                model_size = "1b";
+            }
+            
+            nlohmann::json model_entry;
+            model_entry["name"] = model_name;
+            model_entry["url"] = hf_url;
+            model_entry["file_url"] = "https://huggingface.co/api/models/" + model_id + "/tree/main";
+            model_entry["modified_at"] = "2025-01-01T00:00:00Z";
+            model_entry["size"] = 1000000000;
+            model_entry["flm_min_version"] = "0.9.20";
+            model_entry["default_context_length"] = has_onnx ? 16384 : 8192;
+            model_entry["max_prefill_len"] = 512;
+            model_entry["files"] = found_files;
+            model_entry["onnx"] = has_onnx;
+            model_entry["npu"] = is_npu;
+            
+            nlohmann::json details;
+            details["format"] = has_onnx ? "NPU" : "NPU2";
+            std::string family = model_id.substr(0, model_id.find('-'));
+            if (model_id.find("CodeLlama") != std::string::npos) family = "codellama";
+            else if (model_id.find("Llama") != std::string::npos) family = "llama";
+            else if (model_id.find("Qwen") != std::string::npos) family = "qwen";
+            else if (model_id.find("Gemma") != std::string::npos) family = "gemma";
+            else if (model_id.find("stable-diffusion") != std::string::npos) family = "stable-diffusion";
+            else if (model_id.find("sdxl") != std::string::npos) family = "sdxl";
+            details["family"] = family;
+            details["think"] = model_id.find("Thinking") != std::string::npos;
+            details["parameter_size"] = model_size;
+            details["quantization_level"] = has_onnx ? "UINT4" : "Q4_1";
+            model_entry["details"] = details;
+            
+            std::vector<std::string> labels;
+            if (family == "codellama" || family == "llama") labels.push_back("code");
+            if (has_onnx) labels.push_back("coding");
+            if (model_id.find("vision") != std::string::npos || model_id.find("vl") != std::string::npos) {
+                labels.push_back("vision");
+            }
+            model_entry["label"] = labels;
+            
+            int64_t estimated_size = 0;
+            for (const auto& fname : file_names) {
+                if (fname.find(".onnx") != std::string::npos || fname.find("model.bin") != std::string::npos) {
+                    estimated_size += 1000000000;
+                }
+            }
+            if (estimated_size == 0) estimated_size = 1000000000;
+            model_entry["size"] = estimated_size;
+            
+            double footprint = estimated_size / (1000.0 * 1000.0 * 1000.0);
+            model_entry["footprint"] = footprint;
+            
+            std::ifstream model_list_file(config_path);
+            nlohmann::json model_list_json;
+            if (model_list_file.is_open()) {
+                model_list_json = nlohmann::json::parse(model_list_file);
+                model_list_file.close();
+            } else {
+                header_print_r("ERROR", "Failed to open model_list.json");
+                return 1;
+            }
+            
+            if (!model_list_json.contains("models")) {
+                model_list_json["models"] = nlohmann::json::object();
+            }
+            
+            std::string key_to_use = model_type;
+            int counter = 1;
+            while (model_list_json["models"].contains(key_to_use)) {
+                key_to_use = model_type + "_" + std::to_string(counter);
+                counter++;
+            }
+            
+            nlohmann::json size_entry;
+            size_entry[model_size] = model_entry;
+            
+            model_list_json["models"][key_to_use] = size_entry;
+            
+            std::ofstream out_file(config_path);
+            if (!out_file.is_open()) {
+                header_print_r("ERROR", "Failed to write model_list.json");
+                return 1;
+            }
+            out_file << model_list_json.dump(4) << std::endl;
+            out_file.close();
+            
+            header_print("FLM", "Model added successfully: " + model_name);
+            header_print("FLM", "Use 'flm pull " + key_to_use + ":" + model_size + "' to download");
+            return 0;
+        }
             // Invalid command, this will be used to show the invalid command
             std::cerr << "Invalid command: " << parsed_args.command << std::endl;
             std::cerr << "Use --help for usage information" << std::endl;

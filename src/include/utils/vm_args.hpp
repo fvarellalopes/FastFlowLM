@@ -26,6 +26,7 @@ inline void print_help(po::options_description& general) {
     std::cout << "  pull <model_tag>    - Download model files if not present" << std::endl;
     std::cout << "  remove <model_tag>  - Remove a model" << std::endl;
     std::cout << "  list                - List all available models" << std::endl;
+    std::cout << "  hf add <url>        - Add a model from HuggingFace" << std::endl;
     std::cout << "  version             - Show version information" << std::endl;
     std::cout << "  help                - Show this help message" << std::endl;
     std::cout << "  port                - Show the default server port" << std::endl;
@@ -48,6 +49,7 @@ inline void print_help(po::options_description& general) {
     std::cout << "\tflm list" << std::endl;
     std::cout << "\tflm list --quiet" << std::endl;
     std::cout << "\tflm list --filter installed" << std::endl;
+    std::cout << "\tflm hf add https://huggingface.co/amd/CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K" << std::endl;
     std::cout << std::endl;
 }
 
@@ -101,12 +103,14 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
         po::positional_options_description pos_desc;
         pos_desc.add("command", 1);
         pos_desc.add("model_tag", 1);
+        pos_desc.add("hf_url", 1);
 
         // Define hidden options for positional arguments
         po::options_description hidden("Hidden options");
         hidden.add_options()
             ("command", po::value<std::string>(&parsed_args.command), "Command to execute")
-            ("model_tag", po::value<std::string>(&parsed_args.model_tag), "Model tag");
+            ("model_tag", po::value<std::string>(&parsed_args.model_tag), "Model tag")
+            ("hf_url", po::value<std::string>(&parsed_args.hf_url), "HuggingFace URL");
 
         // Combine all options
         po::options_description all_options;
@@ -156,6 +160,9 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
                 return true;
             }
             if (parsed_args.command == "validate") {
+                return true;
+            }
+            if (parsed_args.command == "hf") {
                 return true;
             }
         } else {
@@ -211,6 +218,15 @@ bool parse_options(int argc, char *argv[], program_args_t& parsed_args) {
         if (parsed_args.command == "run" || parsed_args.command == "pull" || parsed_args.command == "remove") {
             if (parsed_args.model_tag.empty()) {
                 std::cerr << "Error: Model tag is required for command '" << parsed_args.command << "'" << std::endl;
+                return false;
+            }
+        }
+        
+        // Validate hf add command
+        if (parsed_args.command == "hf") {
+            if (parsed_args.hf_url.empty()) {
+                std::cerr << "Error: HuggingFace URL is required for 'hf add' command" << std::endl;
+                std::cerr << "Usage: flm hf add <huggingface_url>" << std::endl;
                 return false;
             }
         }

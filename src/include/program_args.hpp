@@ -32,6 +32,9 @@ struct program_args_t {
     // for pull command
     bool force_redownload = false;
     
+    // for hf add command
+    std::string hf_url = "";
+    
     // for serve command
     std::string host = "127.0.0.1";
     size_t max_socket_connections = 10;

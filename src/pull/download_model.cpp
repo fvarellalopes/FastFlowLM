@@ -245,6 +245,40 @@ std::string download_string(const std::string& url) {
     return response;
 }
 
+/// \brief Download content from URL and return response with HTTP status
+/// \param url the URL to download from
+/// \return pair of (response, HTTP_status)
+std::pair<std::string, int> curl_get(const std::string& url) {
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        std::cerr << "Failed to initialize CURL" << std::endl;
+        return {"", -1};
+    }
+    
+    std::string response;
+    long http_status = 0;
+    
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_data_to_string);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+    curl_easy_setopt(curl, CURLOPT_USERAGENT, "FastFlowLM/1.0");
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    
+    CURLcode res = curl_easy_perform(curl);
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_status);
+    curl_easy_cleanup(curl);
+    
+    if (res != CURLE_OK) {
+        std::cerr << "CURL error: " << curl_easy_strerror(res) << std::endl;
+        return {"", -1};
+    }
+    
+    return {response, (int)http_status};
+}
+
 /// \brief Download multiple files with progress tracking
 /// \param downloads the downloads
 /// \param progress_cb the progress callback

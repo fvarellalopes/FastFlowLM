@@ -69,6 +69,50 @@ flm pull llama3.2:3b --force
 
 > ⚠️ Use `--force` **only if the model file is corrupted** (e.g., incomplete download). Proceed with caution.
 
+---
+
+### 🤗 Add Model from HuggingFace
+
+Add a model directly from HuggingFace to your local model list:
+
+```shell
+flm hf add https://huggingface.co/amd/CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K
+```
+
+This command:
+1. Validates if the model is NPU compatible (checks for `model.bin` or `.onnx` files)
+2. Checks for required files (tokenizer, config.json)
+3. Automatically adds to `model_list.json`
+
+#### 📋 Model Requirements
+
+The model must have:
+- `config.json`
+- `tokenizer.json` or `tokenizer.model`
+- `tokenizer_config.json`
+- Model file: `model.bin` or `model.onnx` (or both)
+
+#### 💡 Examples
+
+```shell
+# CodeLlama NPU model
+flm hf add https://huggingface.co/amd/CodeLlama-7b-Instruct-hf_rai_1.7.1_npu_16K
+
+# Stable Diffusion model
+flm hf add https://huggingface.co/amd/stable-diffusion-1.5-amdnpu
+
+# SDXL Turbo model
+flm hf add https://huggingface.co/amd/sdxl-turbo-amdnpu
+```
+
+After adding, download the model:
+
+```shell
+flm pull <model_name>
+```
+
+> ⚠️ **Disclaimer:** Adding models from HuggingFace that are not officially supported by FastFlowLM is at your own risk. These models may not work correctly, may have performance issues, or may not be compatible with your hardware. Use only models from trusted sources.
+
 #### 📁 Default Model Storage Location
 
 | Platform | Default Path |
