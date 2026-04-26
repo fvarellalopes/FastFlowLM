@@ -35,6 +35,9 @@ bool download_file(const std::string& url, const std::string& local_path, bool i
 // Download content from URL to a string
 std::string download_string(const std::string& url);
 
+// Download content from URL and return (response, HTTP_status)
+std::pair<std::string, int> curl_get(const std::string& url);
+
 // Download multiple files with progress tracking
 bool download_multiple_files(const nlohmann::json downloads,
                            std::function<void(size_t, size_t)> progress_cb = nullptr);
